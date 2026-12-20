@@ -1,5 +1,5 @@
 /* Service worker NANDO Pintar: aplikasi tetap terbuka saat offline. /api/ tidak pernah di-cache. */
-const CACHE = 'nando-pintar-v2.2';
+const CACHE = 'nando-pintar-v2.3';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/parser.js', 'js/qris.js', 'js/qrcode.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'fonts/pjs-400.woff2', 'fonts/pjs-500.woff2', 'fonts/pjs-600.woff2', 'fonts/pjs-700.woff2', 'fonts/pjs-800.woff2'];

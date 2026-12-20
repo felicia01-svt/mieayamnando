@@ -14,7 +14,7 @@ const SCHEMA = {
         properties: {
           menu_id: { type: 'STRING', description: 'ID menu dari daftar menu' },
           jumlah: { type: 'INTEGER' },
-          jenis_mie: { type: 'STRING', enum: ['Mie', 'Bihun', 'Mie Lebar', ''] },
+          jenis_mie: { type: 'STRING', description: 'Isi Mie, Bihun, atau Mie Lebar. Kosongkan untuk menu selain mie ayam' },
           catatan: { type: 'STRING', description: 'Catatan khusus item, misal pedas, tanpa sawi, bungkus' },
           perlu_dicek: { type: 'BOOLEAN' },
           alasan: { type: 'STRING', description: 'Alasan perlu dicek, kosongkan jika yakin' },
@@ -56,30 +56,47 @@ module.exports = async (req, res) => {
   if (!text.trim() || !menu.length) return res.status(400).json({ error: 'Teks chat dan daftar menu wajib diisi' });
 
   const daftar = menu.map(m => `${m.id} | ${m.nama} | ${m.kategori} | singkatan: ${(m.alias || []).join(', ')}`).join('\n');
-  const models = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-flash-latest'])];
-  const payload = JSON.stringify({
-    systemInstruction: { parts: [{ text: ATURAN }] },
-    contents: [{ role: 'user', parts: [{ text: `DAFTAR MENU (id | nama | kategori | singkatan):\n${daftar}\n\nCHAT PESANAN:\n${text}` }] }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA }
-  });
-  let lastErr = 'AI_ERROR';
-  for (const model of models) {
+  const models = [...new Set([process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'].filter(Boolean))];
+  const payload = {
+    systemInstruction: { parts: [{ text: ATURAN + '\nBalas hanya JSON: {"nama_pemesan": "", "items": [{"menu_id", "jumlah", "jenis_mie", "catatan", "perlu_dicek", "alasan", "teks_asli"}], "tidak_dikenali": []}' }] },
+    contents: [{ role: 'user', parts: [{ text: `DAFTAR MENU (id | nama | kategori | singkatan):\n${daftar}\n\nCHAT PESANAN:\n${text}` }] }]
+  };
+  const ask = (model, pakaiSkema) => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: controller.signal, body: payload
-      });
-      const data = await r.json().catch(() => ({}));
-      if (r.status === 404) { lastErr = `Model ${model} tidak tersedia`; continue; }
-      if (!r.ok) return res.status(502).json({ error: 'AI_ERROR', detail: data?.error?.message || r.statusText });
-      const out = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '{}';
-      return res.status(200).json({ ok: true, model, data: JSON.parse(out) });
-    } catch (e) {
-      lastErr = String(e.message || e);
-    } finally {
-      clearTimeout(timer);
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const generationConfig = pakaiSkema ? { responseMimeType: 'application/json', responseSchema: SCHEMA } : { responseMimeType: 'application/json' };
+    const body = JSON.stringify({ ...payload, generationConfig });
+    return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, signal: controller.signal, body
+    }).then(async r => ({ status: r.status, ok: r.ok, data: await r.json().catch(() => ({})) }))
+      .finally(() => clearTimeout(timer));
+  };
+  const bacaJSON = data => {
+    const out = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    const bersih = out.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    const hasil = JSON.parse(bersih || '{}');
+    if (!Array.isArray(hasil.items)) hasil.items = [];
+    if (!Array.isArray(hasil.tidak_dikenali)) hasil.tidak_dikenali = [];
+    return hasil;
+  };
+  const kunciSalah = (status, msg) => status === 401 || status === 403 || /api key|API_KEY/i.test(msg);
+
+  let last = { status: 0, detail: 'AI tidak merespons' };
+  for (const model of models) {
+    for (const pakaiSkema of [true, false]) {
+      try {
+        const r = await ask(model, pakaiSkema);
+        const msg = r.data?.error?.message || '';
+        if (r.ok) return res.status(200).json({ ok: true, model, data: bacaJSON(r.data) });
+        last = { status: r.status, detail: msg || `HTTP ${r.status}`, model };
+        if (kunciSalah(r.status, msg)) return res.status(502).json({ error: 'AI_KEY_INVALID', ...last });
+        if (r.status === 400 && pakaiSkema) continue;   // skema ditolak: ulangi tanpa skema
+        break;                                           // 404/429/5xx: coba model berikutnya
+      } catch (e) {
+        last = { status: 0, detail: e.name === 'AbortError' ? 'Waktu habis (15 detik)' : String(e.message || e), model };
+        break;
+      }
     }
   }
-  return res.status(504).json({ error: 'AI_UNAVAILABLE', detail: lastErr });
+  return res.status(502).json({ error: last.status === 429 ? 'AI_QUOTA' : 'AI_ERROR', ...last });
 };

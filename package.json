@@ -1,6 +1,6 @@
 {
   "name": "nando-pintar",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "NANDO Pintar - Penjualan & Stok untuk Mie Ayam Pangsit Bangka NANDO",
   "scripts": { "test": "node tests/parser.test.js" },

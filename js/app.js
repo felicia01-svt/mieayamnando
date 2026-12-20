@@ -388,6 +388,12 @@
     else if (aiAvailable === false) el.textContent = navigator.onLine ? 'AI belum terhubung, memakai pembaca lokal' : 'Offline, memakai pembaca lokal';
     else el.textContent = 'Memeriksa koneksi AI…';
   }
+  function aiNote(j) {
+    if (j.error === 'AI_NOT_CONFIGURED') return 'AI belum dipasang, dibaca di perangkat';
+    if (j.error === 'AI_KEY_INVALID') return 'API key Gemini ditolak, dibaca di perangkat';
+    if (j.error === 'AI_QUOTA') return 'Kuota AI gratis habis, dibaca di perangkat';
+    return 'AI tidak tersedia, dibaca di perangkat';
+  }
   let parsed = null, aiSeq = 0;
   const RESULT_EMPTY = '<div class="empty">Hasil bacaan muncul di sini. Kasir memeriksa dulu sebelum dimasukkan ke pesanan.</div>';
   function clearChat() { parsed = null; aiSeq++; $('#chatText').value = ''; $('#parseResult').innerHTML = RESULT_EMPTY; const b = $('#parseBtn'); b.disabled = false; b.innerHTML = `${ic('spark')}Baca pesanan`; }
@@ -416,7 +422,7 @@
       clearTimeout(tm);
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.ok) { res = Parser.sanitizeAI(j.data, db.menu); note = 'Diperiksa ulang oleh AI'; aiAvailable = true; }
-      else { note = j.error === 'AI_NOT_CONFIGURED' ? 'AI belum dipasang, dibaca di perangkat' : 'AI tidak tersedia, dibaca di perangkat'; aiAvailable = false; }
+      else { note = aiNote(j); aiAvailable = false; console.warn('AI gagal:', j); }
     } catch { note = 'AI tidak merespons, dibaca di perangkat'; aiAvailable = false; }
     if (seq !== aiSeq || !parsed) return;            // chat sudah diganti / dibatalkan
     updateAiStatus();
@@ -825,8 +831,21 @@
     $('#sAi').onchange = e => { s.aiOnline = e.target.checked; persist('settings'); checkAi().then(updateAiStatus); };
     $('#aiTest').onclick = async () => {
       $('#aiTestOut').textContent = 'Memeriksa…';
+      const out = $('#aiTestOut');
+      if (!s.aiOnline) { out.textContent = 'AI online sedang dimatikan.'; return; }
       const r = await checkAi();
-      $('#aiTestOut').textContent = !s.aiOnline ? 'AI online sedang dimatikan.' : r && r.ai ? `Terhubung ke Gemini (${r.model}).` : r ? 'Server aktif, tetapi GEMINI_API_KEY belum dipasang di Vercel.' : 'Tidak bisa menghubungi /api/parse. Pastikan aplikasi dibuka dari alamat Vercel dan perangkat online.';
+      if (!r) { out.textContent = 'Tidak bisa menghubungi /api/parse. Pastikan aplikasi dibuka dari alamat Vercel dan perangkat online.'; return; }
+      if (!r.ai) { out.textContent = 'Server aktif, tetapi GEMINI_API_KEY belum dipasang di Vercel.'; aiAvailable = false; updateAiStatus(); return; }
+      // Uji sungguhan: kirim satu contoh pesanan ke Gemini
+      out.textContent = 'API key terpasang. Mencoba membaca contoh pesanan…';
+      try {
+        const menu = db.menu.filter(m => m.aktif).map(m => ({ id: m.id, nama: m.nama, kategori: m.kategori, alias: m.alias || [] }));
+        const t = await fetch('/api/parse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'mie ayam pangsit 1, es teh 1', menu }) });
+        const j = await t.json().catch(() => ({}));
+        if (t.ok && j.ok) { aiAvailable = true; out.textContent = `Berhasil. Gemini membaca contoh pesanan (model ${j.model}).`; }
+        else { aiAvailable = false; out.textContent = `Gagal: ${aiNote(j).replace(', dibaca di perangkat', '')}. Pesan Google: ${j.detail || j.error || 'HTTP ' + t.status}`; }
+      } catch { aiAvailable = false; out.textContent = 'Gagal menghubungi /api/parse.'; }
+      updateAiStatus();
     };
     $('#bkBtn').onclick = backup;
     $('#rsFile').onchange = async e => {
