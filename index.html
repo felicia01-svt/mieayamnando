@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18222B">
+  <meta name="description" content="NANDO Pintar: pencatatan penjualan, pembaca pesanan WhatsApp, menu terlaris, stok bahan, dan laporan untuk Mie Ayam Pangsit Bangka NANDO.">
+  <title>NANDO Pintar · Penjualan & Stok</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" href="fonts/pjs-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- Masuk -->
+  <section id="login" class="login">
+    <div class="login-brand">
+      <div class="mark"><img src="icons/icon-192.png" alt=""> Mie Ayam Pangsit Bangka "NANDO"</div>
+      <div>
+        <h1>Catat pesanan lebih cepat, stok selalu terpantau.</h1>
+        <p>Pencatatan penjualan, pembaca pesanan WhatsApp, stok bahan, dan laporan dalam satu aplikasi web.</p>
+      </div>
+      <span class="muted" style="color:#93A1AA;font-size:.85rem;position:relative;z-index:1">Plaju, Palembang</span>
+    </div>
+    <div class="login-form">
+      <form class="login-card" id="loginForm" autocomplete="off">
+        <h2>Masuk ke NANDO Pintar</h2>
+        <p class="muted">Pilih peran, lalu masukkan PIN.</p>
+        <div class="seg" role="tablist" id="roleSeg">
+          <button type="button" class="on" data-role="kasir">Kasir</button>
+          <button type="button" data-role="pemilik">Pemilik</button>
+        </div>
+        <label class="field"><span>PIN</span>
+          <input class="input pin-input" id="pin" type="password" inputmode="numeric" maxlength="6" required aria-describedby="pinErr">
+        </label>
+        <p class="error-text" id="pinErr" hidden>PIN tidak cocok. Periksa lagi peran dan PIN.</p>
+        <button class="btn primary lg block" type="submit">Masuk</button>
+        <p class="login-hint">PIN awal untuk uji coba: Kasir <b>1111</b>, Pemilik <b>9999</b>. Ganti di menu Pengaturan.</p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Aplikasi -->
+  <div id="shell" class="shell" hidden>
+    <aside class="rail">
+      <div class="rail-brand"><img src="icons/icon-192.png" alt=""><div><b>NANDO Pintar</b><small>Penjualan &amp; Stok</small></div></div>
+      <nav id="nav" aria-label="Menu utama" style="display:contents"></nav>
+      <div class="rail-foot">
+        <span class="net" id="net"><span class="net-label">Online</span></span>
+        <div class="who"><span class="avatar" id="avatar">K</span><div><b id="whoName">Kasir</b><small>Sedang bertugas</small></div></div>
+        <button class="btn ghost sm" id="logoutBtn"><svg class="i"><use href="#i-out"/></svg><span>Keluar</span></button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="mobile-head">
+        <div class="mark"><img src="icons/icon-192.png" alt=""> NANDO Pintar</div>
+        <div class="row"><span class="net" id="netM"></span><button class="btn ghost sm" id="logoutBtnM">Keluar</button></div>
+      </header>
+      <header class="topbar">
+        <div><h1 id="pageTitle">Transaksi Penjualan</h1><p class="sub" id="pageSub"></p></div>
+        <div class="top-actions row" id="topActions"></div>
+      </header>
+
+      <!-- Tab 1: Transaksi Penjualan -->
+      <section class="view on" id="v-kasir">
+        <div class="pos">
+          <div class="catalog">
+            <section class="best" aria-labelledby="bestTitle">
+              <div class="best-head">
+                <h2 id="bestTitle"><svg class="i"><use href="#i-star"/></svg>Menu Terlaris, Pilihan Pelanggan</h2>
+                <span id="bestNote"></span>
+              </div>
+              <div class="best-row" id="bestRow"></div>
+            </section>
+
+            <div class="cat-tools">
+              <div class="seg" id="modeSeg">
+                <button class="on" data-mode="menu"><svg class="i"><use href="#i-grid"/></svg>Pilih menu</button>
+                <button data-mode="chat"><svg class="i"><use href="#i-chat"/></svg>Tempel chat WA</button>
+              </div>
+              <label class="search" id="searchWrap"><svg class="i"><use href="#i-search"/></svg><span class="sr-only">Cari menu</span>
+                <input class="input" id="search" type="search" placeholder="Cari menu…"></label>
+            </div>
+
+            <div id="modeMenu">
+              <div class="filters">
+                <div class="chips" id="catChips"></div>
+                <div class="mie-pick" id="miePick"><span>Jenis mie</span><div class="chips" id="mieChips"></div></div>
+              </div>
+              <div id="menuGrid"></div>
+            </div>
+
+            <div id="modeChat" hidden>
+              <div class="chat-box">
+                <div class="card card-pad">
+                  <label class="field"><span>Tempel chat pesanan dari WhatsApp</span>
+                    <textarea class="textarea" id="chatText" placeholder="Contoh: bang mie ayam pangsit 2 pedes, es teh 2. atas nama Budi"></textarea>
+                  </label>
+                  <div class="row" style="justify-content:space-between">
+                    <span class="help" id="aiStatus">AI siap membaca pesanan</span>
+                    <button class="btn dark" id="parseBtn"><svg class="i"><use href="#i-spark"/></svg>Baca pesanan</button>
+                  </div>
+                  <div class="examples" id="examples"></div>
+                </div>
+                <div class="card" id="parseResult"><div class="empty">Hasil bacaan muncul di sini. Kasir memeriksa dulu sebelum dimasukkan ke pesanan.</div></div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="order" id="order" aria-label="Pesanan">
+            <div class="order-head">
+              <div class="row"><h2>Pesanan baru</h2><button class="link red" id="clearBtn">Kosongkan</button></div>
+              <div class="order-meta">
+                <input class="input" id="custName" placeholder="Nama pemesan (opsional)" maxlength="40" autocomplete="off">
+                <div class="seg" id="typeSeg"><button class="on" data-type="Makan di sini">Di sini</button><button data-type="Bungkus">Bungkus</button></div>
+              </div>
+            </div>
+            <div class="order-items" id="orderItems"></div>
+            <div class="order-foot" id="orderFoot"></div>
+          </aside>
+        </div>
+        <button class="sheet-bar" id="sheetBar" hidden><div><small id="sheetCount">0 porsi</small><b id="sheetTotal">Rp0</b></div><span class="go">Lihat pesanan</span></button>
+      </section>
+
+      <!-- Tab 2: Stok -->
+      <section class="view" id="v-stok"></section>
+      <!-- Tab 3: Laporan (pemilik) / Riwayat hari ini (kasir) -->
+      <section class="view" id="v-laporan"></section>
+      <!-- Tab 4: Kelola Menu & Resep -->
+      <section class="view" id="v-kelola"></section>
+      <!-- Pengaturan -->
+      <section class="view" id="v-atur"></section>
+    </div>
+  </div>
+
+  <div class="modal" id="modal" hidden><div class="modal-box" id="modalBox" role="dialog" aria-modal="true"></div></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="receipt-print" id="receiptPrint"></div>
+
+  <!-- Ikon -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h4M7 16h4M15 12h2M15 16h2"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5z"/><path d="M4 19a2 2 0 012-2h13M9 7h6M9 11h4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.4A8 8 0 1121 12z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></symbol>
+    <symbol id="i-wa" viewBox="0 0 24 24"><path d="M3 21l1.7-4.6A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.3-1.2z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.5-2-1-1 .8a4.5 4.5 0 01-2.8-2.8l.8-1-1-2z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+  </svg>
+
+  <script src="js/qrcode.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/qris.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
